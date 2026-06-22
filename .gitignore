@@ -1,0 +1,12 @@
+# Ignore virtual environment and IDE files
+.venv/
+.idea/
+__pycache__/
+*.pyc
+
+# Ignore all files
+*
+
+# But keep these files
+!.gitignore
+!EXPO.html

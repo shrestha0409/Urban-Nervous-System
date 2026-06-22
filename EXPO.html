@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Nervous System — City Stress Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #070a0f;
+    --bg1: #0c1118;
+    --bg2: #111824;
+    --bg3: #18222e;
+    --border: rgba(255,255,255,0.06);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8edf5;
+    --muted: #6b7a8f;
+    --accent: #3b82f6;
+    --accent2: #06d6a0;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Radial glow top-left */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(59,130,246,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; z-index: 1; }
+
+  /* ─── Topbar ─── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(7,10,15,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-icon {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  .brand-name {
+    font-size: 15px; font-weight: 600; letter-spacing: -0.02em;
+  }
+  .brand-tag {
+    font-family: var(--mono);
+    font-size: 10px; color: var(--muted); letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px; color: var(--accent2);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent2);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  .clock {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+
+  /* ─── City selector ─── */
+  .city-bar {
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .city-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans); font-size: 13px; font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .city-btn:hover { border-color: var(--accent); color: var(--text); }
+  .city-btn.active {
+    background: rgba(59,130,246,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .city-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.1em; margin-right: 4px;
+  }
+
+  /* ─── Main layout ─── */
+  .main { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* ─── CSI Score Hero ─── */
+  .hero-row { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+  .csi-hero {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .csi-hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 100%, rgba(59,130,246,0.08), transparent 60%);
+    pointer-events: none;
+  }
+  .csi-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .csi-score {
+    font-size: 72px; font-weight: 600; line-height: 1;
+    letter-spacing: -0.04em;
+    background: linear-gradient(135deg, #fff 0%, #93c5fd 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    transition: all 0.5s;
+  }
+  .csi-unit { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .csi-status {
+    margin-top: 12px;
+    padding: 4px 12px; border-radius: 20px;
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .status-low { background: rgba(6,214,160,0.12); color: var(--accent2); }
+  .status-med { background: rgba(245,158,11,0.12); color: var(--warn); }
+  .status-high { background: rgba(239,68,68,0.12); color: var(--danger); }
+
+  .csi-arc {
+    width: 140px; height: 70px;
+    margin: 16px 0 8px;
+    position: relative;
+  }
+  .csi-arc svg { width: 100%; height: 100%; }
+
+  /* ─── Domain cards ─── */
+  .domain-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .domain-card {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    transition: border-color 0.2s;
+  }
+  .domain-card:hover { border-color: var(--border2); }
+  .domain-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .domain-name {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.05em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .domain-score {
+    font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .domain-bar-track {
+    height: 3px; background: var(--bg3); border-radius: 2px; margin: 8px 0;
+  }
+  .domain-bar-fill {
+    height: 100%; border-radius: 2px; transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+  .domain-subs { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .domain-sub {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px;
+  }
+  .domain-sub-label { color: var(--muted); }
+  .domain-sub-val {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+  }
+  .tag {
+    font-family: var(--mono); font-size: 9px; padding: 2px 7px;
+    border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .tag-ok { background: rgba(6,214,160,0.1); color: var(--accent2); }
+  .tag-warn { background: rgba(245,158,11,0.1); color: var(--warn); }
+  .tag-crit { background: rgba(239,68,68,0.1); color: var(--danger); }
+
+  /* ─── Charts row ─── */
+  .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .panel {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .panel-title {
+    font-size: 12px; font-weight: 500; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .panel-badge {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+  }
+
+  /* ─── Alerts ─── */
+  .alerts-list { display: flex; flex-direction: column; gap: 8px; }
+  .alert-item {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border-left: 3px solid;
+    font-size: 12px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .alert-item.crit { background: rgba(239,68,68,0.06); border-color: var(--danger); }
+  .alert-item.warn { background: rgba(245,158,11,0.06); border-color: var(--warn); }
+  .alert-item.info { background: rgba(59,130,246,0.06); border-color: var(--accent); }
+  .alert-title { font-weight: 500; }
+  .alert-desc { color: var(--muted); font-size: 11px; }
+  .alert-time { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ─── Bottom row ─── */
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* ─── Weight sliders ─── */
+  .weight-row { display: flex; flex-direction: column; gap: 12px; }
+  .weight-item { display: flex; flex-direction: column; gap: 5px; }
+  .weight-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .weight-name { color: var(--muted); }
+  .weight-val { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+  .weight-bar { height: 2px; background: var(--bg3); border-radius: 1px; }
+  .weight-fill { height: 100%; border-radius: 1px; transition: width 0.5s; }
+
+  /* ─── Scroll canvas ─── */
+  canvas { display: block; }
+
+  /* ─── Loading ─── */
+  .loading-screen {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; gap: 16px;
+    transition: opacity 0.5s;
+  }
+  .loading-screen.hidden { opacity: 0; pointer-events: none; }
+  .loading-title { font-size: 18px; font-weight: 600; }
+  .loading-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.1em; }
+  .loading-bar { width: 200px; height: 2px; background: var(--bg3); border-radius: 1px; overflow: hidden; }
+  .loading-fill { height: 100%; background: var(--accent); border-radius: 1px; transition: width 0.4s; }
+  .loading-status { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.05em; }
+
+  /* ─── Stress ring ─── */
+  .ring-container { display: flex; align-items: center; justify-content: center; }
+
+  /* ─── Collapse probability ─── */
+  .collapse-row { display: flex; flex-direction: column; gap: 10px; }
+  .collapse-item { display: flex; flex-direction: column; gap: 4px; }
+  .collapse-header { display: flex; justify-content: space-between; font-size: 12px; }
+  .collapse-label { color: var(--muted); }
+  .collapse-prob { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+  .collapse-bar { height: 4px; background: var(--bg3); border-radius: 2px; }
+  .collapse-fill { height: 100%; border-radius: 2px; transition: width 0.6s; }
+
+  .divider { height: 1px; background: var(--border); }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 900px) {
+    .hero-row { grid-template-columns: 1fr; }
+    .domain-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .bottom-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading screen -->
+<div class="loading-screen" id="loadingScreen">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+    <div style="width:24px;height:24px;background:#3b82f6;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;">⬡</div>
+    <div class="loading-title">Urban Nervous System</div>
+  </div>
+  <div class="loading-sub">INITIALIZING CITY STRESS ENGINE</div>
+  <div class="loading-bar"><div class="loading-fill" id="loadingFill" style="width:0%"></div></div>
+  <div class="loading-status" id="loadingStatus">Connecting to data streams...</div>
+</div>
+
+<div id="app">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon">⬡</div>
+      <div>
+        <div class="brand-name">Urban Nervous System</div>
+        <div class="brand-tag">City Stress Intelligence Platform</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div> Live</div>
+      <div class="clock" id="clock">—</div>
+    </div>
+  </div>
+
+  <!-- City selector -->
+  <div class="city-bar">
+    <span class="city-label">Target City</span>
+    <button class="city-btn active" onclick="selectCity('Delhi')">Delhi</button>
+    <button class="city-btn" onclick="selectCity('Mumbai')">Mumbai</button>
+    <button class="city-btn" onclick="selectCity('Bangalore')">Bangalore</button>
+    <button class="city-btn" onclick="selectCity('New York')">New York</button>
+    <button class="city-btn" onclick="selectCity('London')">London</button>
+    <button class="city-btn" onclick="selectCity('Tokyo')">Tokyo</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+
+    <!-- Hero row -->
+    <div class="hero-row">
+      <!-- CSI Score -->
+      <div class="csi-hero">
+        <div class="csi-label">City Stress Index</div>
+        <div class="csi-score" id="csiScore">—</div>
+        <div class="csi-unit">/ 100</div>
+        <div class="csi-arc">
+          <svg viewBox="0 0 140 70" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10,70 A60,60 0 0,1 130,70" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8" stroke-linecap="round"/>
+            <path id="arcFill" d="M10,70 A60,60 0 0,1 130,70" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="188.5" stroke-dashoffset="188.5" style="transition:stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1), stroke 0.5s;"/>
+          </svg>
+        </div>
+        <div class="csi-status status-low" id="csiStatus">Loading...</div>
+        <div style="margin-top:16px;font-family:var(--mono);font-size:10px;color:var(--muted);text-align:center;">
+          <span id="cityCoords">—</span>
+        </div>
+      </div>
+
+      <!-- Domain grid -->
+      <div class="domain-grid">
+        <!-- Infrastructure -->
+        <div class="domain-card">
+          <div class="domain-header">
+            <div class="domain-name">⬡ Infrastructure</div>
+            <div class="domain-score" id="infraScore" style="color:#3b82f6">—</div>
+          </div>
+          <div class="domain-bar-track"><div class="domain-bar-fill" id="infraBar" style="background:#3b82f6;width:0%"></div></div>
+          <div class="domain-subs">
+            <div class="domain-sub"><span class="domain-sub-label">Traffic density</span><span class="domain-sub-val" id="trafficVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Wind speed</span><span class="domain-sub-val" id="windVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Precipitation</span><span class="domain-sub-val" id="precipVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Traffic state</span><span id="trafficTag" class="tag tag-ok">—</span></div>
+          </div>
+        </div>
+
+        <!-- Environmental -->
+        <div class="domain-card">
+          <div class="domain-header">
+            <div class="domain-name">◎ Environmental</div>
+            <div class="domain-score" id="envScore" style="color:#06d6a0">—</div>
+          </div>
+          <div class="domain-bar-track"><div class="domain-bar-fill" id="envBar" style="background:#06d6a0;width:0%"></div></div>
+          <div class="domain-subs">
+            <div class="domain-sub"><span class="domain-sub-label">Temperature</span><span class="domain-sub-val" id="tempVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Humidity</span><span class="domain-sub-val" id="humidVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Air Quality (AQI)</span><span class="domain-sub-val" id="aqiVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">PM2.5</span><span class="domain-sub-val" id="pm25Val">—</span></div>
+          </div>
+        </div>
+
+        <!-- Social -->
+        <div class="domain-card">
+          <div class="domain-header">
+            <div class="domain-name">◈ Social / Crowd</div>
+            <div class="domain-score" id="socialScore" style="color:#f59e0b">—</div>
+          </div>
+          <div class="domain-bar-track"><div class="domain-bar-fill" id="socialBar" style="background:#f59e0b;width:0%"></div></div>
+          <div class="domain-subs">
+            <div class="domain-sub"><span class="domain-sub-label">Crowd density</span><span class="domain-sub-val" id="crowdVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Heat index</span><span class="domain-sub-val" id="heatVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Noise proxy</span><span class="domain-sub-val" id="noiseVal">—</span></div>
+            <div class="domain-sub"><span class="domain-sub-label">Day type</span><span id="dayTag" class="tag tag-ok">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="charts-row">
+      <!-- 30-day trend -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">30-Day Stress Accumulation</div>
+          <div class="panel-badge" id="trendSource">—</div>
+        </div>
+        <div style="position:relative;height:180px;">
+          <canvas id="trendChart" role="img" aria-label="30-day city stress index trend"></canvas>
+        </div>
+      </div>
+
+      <!-- Alerts -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Active Signals</div>
+          <div class="panel-badge" id="alertCount">0 alerts</div>
+        </div>
+        <div class="alerts-list" id="alertsList">
+          <div style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0;">Loading signals...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom row -->
+    <div class="bottom-row">
+
+      <!-- Domain radar -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Stress Components</div>
+        </div>
+        <div style="position:relative;height:200px;">
+          <canvas id="radarChart" role="img" aria-label="Radar chart of stress domain components"></canvas>
+        </div>
+      </div>
+
+      <!-- Collapse probability -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Pre-Collapse Signals</div>
+          <div class="panel-badge">USAM Model</div>
+        </div>
+        <div class="collapse-row" id="collapseRow">
+          <div style="color:var(--muted);font-size:12px;">Loading...</div>
+        </div>
+      </div>
+
+      <!-- Dynamic weights -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Active Weights</div>
+          <div class="panel-badge" id="weightsMode">—</div>
+        </div>
+        <div class="weight-row" id="weightRow">
+          <div style="color:var(--muted);font-size:12px;">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="display:flex;gap:20px;flex-wrap:wrap;padding:8px 0 4px;border-top:1px solid var(--border);">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);">Data: Open-Meteo API (weather + AQI)</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);">Traffic: Time-density model (local timezone)</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);">Refresh: 60s</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);" id="lastUpdated">Last update: —</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── City data ───
+const CITIES = {
+  'Delhi':     { lat: 28.6139, lon: 77.2090, tz: 'Asia/Kolkata',   popDensity: 11297 },
+  'Mumbai':    { lat: 19.0760, lon: 72.8777, tz: 'Asia/Kolkata',   popDensity: 20667 },
+  'Bangalore': { lat: 12.9716, lon: 77.5946, tz: 'Asia/Kolkata',   popDensity: 4381  },
+  'New York':  { lat: 40.7128, lon: -74.006, tz: 'America/New_York', popDensity: 10194 },
+  'London':    { lat: 51.5074, lon: -0.1278, tz: 'Europe/London',   popDensity: 5701  },
+  'Tokyo':     { lat: 35.6762, lon: 139.650, tz: 'Asia/Tokyo',      popDensity: 6363  },
+};
+
+let currentCity = 'Delhi';
+let trendChart = null;
+let radarChart = null;
+let refreshTimer = null;
+let cache = {};
+
+// ─── Clock ───
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toUTCString().replace('GMT', 'UTC').replace(/:\d\d /, ' ');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── City selection ───
+function selectCity(name) {
+  currentCity = name;
+  document.querySelectorAll('.city-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent === name);
+  });
+  delete cache[name]; // clear cache to force fresh fetch
+  loadData();
+}
+
+// ─── Loading bar animation ───
+function showLoading(progress, status) {
+  document.getElementById('loadingFill').style.width = progress + '%';
+  document.getElementById('loadingStatus').textContent = status;
+}
+
+// ─── Fetch weather (Open-Meteo) ───
+async function fetchWeather(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code` +
+    `&daily=temperature_2m_max,wind_speed_10m_max,precipitation_sum&past_days=29&forecast_days=1`;
+  const r = await fetch(url);
+  return r.json();
+}
+
+// ─── Fetch AQI (Open-Meteo Air Quality) ───
+async function fetchAQI(lat, lon) {
+  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+    `&current=pm10,pm2_5,nitrogen_dioxide,european_aqi`;
+  const r = await fetch(url);
+  return r.json();
+}
+
+// ─── Traffic model (timezone-aware) ───
+function estimateTraffic(city) {
+  const now = new Date();
+  const localStr = now.toLocaleString('en-US', { timeZone: city.tz, hour: 'numeric', hour12: false, weekday: 'short' });
+  const parts = localStr.split(' ');
+  const weekday = parts[0]; // Mon, Tue...
+  const hour = parseInt(parts[1]);
+  const isWeekend = weekday === 'Sat' || weekday === 'Sun';
+
+  let base;
+  if (isWeekend) {
+    base = (hour >= 11 && hour <= 16) ? 52 : (hour >= 20 && hour <= 23) ? 58 : 22;
+  } else {
+    if (hour >= 7 && hour <= 10) base = 88;
+    else if (hour >= 12 && hour <= 14) base = 63;
+    else if (hour >= 17 && hour <= 20) base = 91;
+    else if (hour >= 0 && hour <= 5) base = 9;
+    else base = 38;
+  }
+  const densityFactor = Math.min(city.popDensity / 10000, 1.5);
+  const traffic = base * (0.7 + 0.3 * densityFactor);
+  const jitter = (Math.random() - 0.5) * 8;
+  return {
+    density: Math.min(100, Math.round(traffic + jitter)),
+    isRush: !isWeekend && ((hour >= 7 && hour <= 10) || (hour >= 17 && hour <= 20)),
+    isWeekend,
+    hour
+  };
+}
+
+// ─── Compute domain scores ───
+function computeDomains(weather, aqi, traffic) {
+  const c = weather.current;
+  const aqiC = aqi.current;
+
+  // Infrastructure stress: traffic + wind + precip
+  const trafficStress = traffic.density;
+  const windStress = Math.min(100, (c.wind_speed_10m || 0) * 2.8);
+  const precipStress = Math.min(100, (c.precipitation || 0) * 20);
+  const infraScore = Math.round(trafficStress * 0.55 + windStress * 0.25 + precipStress * 0.20);
+
+  // Environmental stress: AQI + temp deviation + humidity
+  const aqiStress = Math.min(100, (aqiC?.european_aqi || 40));
+  const tempStress = Math.min(100, Math.max(0, ((c.temperature_2m || 25) - 18) * 2.8));
+  const humidStress = Math.min(100, Math.max(0, ((c.relative_humidity_2m || 60) - 40) * 1.5));
+  const envScore = Math.round(aqiStress * 0.45 + tempStress * 0.35 + humidStress * 0.20);
+
+  // Social stress: crowd density proxy + heat index + noise proxy
+  const crowdDensity = Math.round(traffic.density * 0.6 + Math.random() * 30);
+  const heatIndex = Math.min(100, Math.max(0, ((c.apparent_temperature || c.temperature_2m || 25) - 15) * 2.5));
+  const noiseProxy = Math.round(traffic.density * 0.75 + aqiStress * 0.25);
+  const socialScore = Math.round(crowdDensity * 0.40 + heatIndex * 0.35 + noiseProxy * 0.25);
+
+  return {
+    infraScore: Math.min(100, infraScore),
+    envScore: Math.min(100, envScore),
+    socialScore: Math.min(100, socialScore),
+    trafficStress: traffic.density,
+    windStress: Math.round(windStress),
+    precipStress: Math.round(precipStress),
+    aqiStress,
+    tempStress,
+    crowdDensity,
+    heatIndex: Math.round(heatIndex),
+    noiseProxy,
+  };
+}
+
+// ─── Dynamic weights ───
+function resolveWeights(traffic, aqiStress) {
+  if (traffic.isRush) {
+    return { Infrastructure: 0.45, Environmental: 0.20, Social: 0.35 };
+  }
+  if (aqiStress > 80) {
+    return { Infrastructure: 0.25, Environmental: 0.50, Social: 0.25 };
+  }
+  return { Infrastructure: 0.35, Environmental: 0.35, Social: 0.30 };
+}
+
+// ─── Build 30-day history ───
+function buildHistory(weatherData) {
+  const daily = weatherData.daily;
+  if (!daily || !daily.time) return [];
+  const temps = daily.temperature_2m_max || [];
+  const winds = daily.wind_speed_10m_max || [];
+  const precips = daily.precipitation_sum || [];
+  const dates = daily.time || [];
+
+  return dates.map((d, i) => {
+    const t = temps[i] || 25;
+    const w = winds[i] || 10;
+    const p = precips[i] || 0;
+    const weatherStress = Math.min(100, (t - 18) * 2 + w * 1.5 + p * 3);
+    const urbanStress = 25 + Math.random() * 40;
+    return {
+      date: d,
+      score: Math.min(100, Math.round(weatherStress * 0.4 + urbanStress * 0.6))
+    };
+  });
+}
+
+// ─── Collapse probability model ───
+function collapseProb(score) {
+  const p = Math.max(0, Math.min(100, (score - 30) * 1.8));
+  return Math.round(p);
+}
+
+// ─── Render UI ───
+function renderUI(weather, aqi, traffic, cityName) {
+  const city = CITIES[cityName];
+  const domains = computeDomains(weather, aqi, traffic);
+  const weights = resolveWeights(traffic, domains.aqiStress);
+
+  // CSI composite score
+  const csi = Math.min(100, Math.round(
+    domains.infraScore * weights.Infrastructure +
+    domains.envScore * weights.Environmental +
+    domains.socialScore * weights.Social
+  ));
+
+  // ── CSI Score ──
+  document.getElementById('csiScore').textContent = csi;
+  document.getElementById('cityCoords').textContent =
+    `${city.lat}°N  ${city.lon > 0 ? city.lon + '°E' : Math.abs(city.lon) + '°W'}`;
+
+  // Arc fill
+  const arcEl = document.getElementById('arcFill');
+  const arcLen = 188.5;
+  const offset = arcLen - (csi / 100) * arcLen;
+  arcEl.setAttribute('stroke-dashoffset', offset.toFixed(1));
+  arcEl.setAttribute('stroke', csi > 70 ? '#ef4444' : csi > 45 ? '#f59e0b' : '#06d6a0');
+
+  // Status badge
+  const statusEl = document.getElementById('csiStatus');
+  if (csi > 70) {
+    statusEl.className = 'csi-status status-high';
+    statusEl.textContent = 'HIGH STRESS';
+  } else if (csi > 45) {
+    statusEl.className = 'csi-status status-med';
+    statusEl.textContent = 'MODERATE STRESS';
+  } else {
+    statusEl.className = 'csi-status status-low';
+    statusEl.textContent = 'STABLE';
+  }
+
+  // ── Domain cards ──
+  const c = weather.current;
+  const aqiC = aqi.current;
+
+  document.getElementById('infraScore').textContent = domains.infraScore;
+  document.getElementById('infraBar').style.width = domains.infraScore + '%';
+  document.getElementById('trafficVal').textContent = domains.trafficStress + '%';
+  document.getElementById('windVal').textContent = (c.wind_speed_10m || 0).toFixed(1) + ' km/h';
+  document.getElementById('precipVal').textContent = (c.precipitation || 0).toFixed(1) + ' mm';
+  const trafficTag = document.getElementById('trafficTag');
+  trafficTag.textContent = traffic.isRush ? 'Rush Hour' : traffic.isWeekend ? 'Weekend' : 'Normal Flow';
+  trafficTag.className = 'tag ' + (traffic.isRush ? 'tag-crit' : traffic.isWeekend ? 'tag-warn' : 'tag-ok');
+
+  document.getElementById('envScore').textContent = domains.envScore;
+  document.getElementById('envBar').style.width = domains.envScore + '%';
+  document.getElementById('tempVal').textContent = (c.temperature_2m || 0).toFixed(1) + '°C';
+  document.getElementById('humidVal').textContent = (c.relative_humidity_2m || 0) + '%';
+  document.getElementById('aqiVal').textContent = (aqiC?.european_aqi || '—') + (aqiC?.european_aqi ? '' : '');
+  document.getElementById('pm25Val').textContent = (aqiC?.pm2_5 || 0).toFixed(1) + ' µg/m³';
+
+  document.getElementById('socialScore').textContent = domains.socialScore;
+  document.getElementById('socialBar').style.width = domains.socialScore + '%';
+  document.getElementById('crowdVal').textContent = domains.crowdDensity + '%';
+  document.getElementById('heatVal').textContent = (c.apparent_temperature || c.temperature_2m || 0).toFixed(1) + '°C';
+  document.getElementById('noiseVal').textContent = domains.noiseProxy + '/100';
+  const dayTag = document.getElementById('dayTag');
+  dayTag.textContent = traffic.isWeekend ? 'Weekend' : 'Weekday';
+  dayTag.className = 'tag ' + (traffic.isWeekend ? 'tag-warn' : 'tag-ok');
+
+  // ── 30-day trend chart ──
+  const history = buildHistory(weather);
+  const labels = history.map(h => {
+    const d = new Date(h.date);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  });
+  const scores = history.map(h => h.score);
+
+  document.getElementById('trendSource').textContent = 'Open-Meteo · 30 days';
+
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'CSI Score',
+          data: scores,
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59,130,246,0.06)',
+          borderWidth: 1.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+        },
+        {
+          label: '7d Average',
+          data: scores.map((_, i) => {
+            if (i < 6) return null;
+            return Math.round(scores.slice(i - 6, i + 1).reduce((a, b) => a + b, 0) / 7);
+          }),
+          borderColor: '#f59e0b',
+          borderDash: [4, 3],
+          borderWidth: 1.5,
+          fill: false,
+          tension: 0.3,
+          pointRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111824',
+          borderColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          titleFont: { family: 'JetBrains Mono', size: 10 },
+          bodyFont: { family: 'JetBrains Mono', size: 11 },
+          titleColor: '#6b7a8f',
+          bodyColor: '#e8edf5',
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b7a8f', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        },
+        y: {
+          min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b7a8f', font: { family: 'JetBrains Mono', size: 9 } },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        }
+      }
+    }
+  });
+
+  // ── Radar chart ──
+  if (radarChart) radarChart.destroy();
+  radarChart = new Chart(document.getElementById('radarChart'), {
+    type: 'radar',
+    data: {
+      labels: ['Traffic', 'Air Quality', 'Temperature', 'Crowd', 'Wind', 'Noise'],
+      datasets: [{
+        label: 'Stress Level',
+        data: [
+          domains.trafficStress,
+          domains.aqiStress,
+          domains.tempStress,
+          domains.crowdDensity,
+          domains.windStress,
+          domains.noiseProxy
+        ],
+        backgroundColor: 'rgba(59,130,246,0.08)',
+        borderColor: '#3b82f6',
+        borderWidth: 1.5,
+        pointBackgroundColor: '#3b82f6',
+        pointRadius: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          angleLines: { color: 'rgba(255,255,255,0.06)' },
+          ticks: { display: false },
+          pointLabels: { color: '#6b7a8f', font: { family: 'JetBrains Mono', size: 9 } }
+        }
+      }
+    }
+  });
+
+  // ── Alerts ──
+  const alerts = generateAlerts(csi, domains, traffic, weather, aqi);
+  document.getElementById('alertCount').textContent = `${alerts.length} signal${alerts.length !== 1 ? 's' : ''}`;
+  const alertsEl = document.getElementById('alertsList');
+  if (alerts.length === 0) {
+    alertsEl.innerHTML = `<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;">All parameters nominal</div>`;
+  } else {
+    alertsEl.innerHTML = alerts.map(a => `
+      <div class="alert-item ${a.level}">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-desc">${a.desc}</div>
+        <div class="alert-time">${a.time}</div>
+      </div>
+    `).join('');
+  }
+
+  // ── Collapse probability ──
+  const scenarios = [
+    { label: 'Traffic gridlock', score: domains.trafficStress, threshold: 75 },
+    { label: 'Air quality crisis', score: domains.aqiStress, threshold: 80 },
+    { label: 'Heat stress event', score: domains.tempStress, threshold: 70 },
+    { label: 'Systemic overload', score: csi, threshold: 65 },
+  ];
+  document.getElementById('collapseRow').innerHTML = scenarios.map(s => {
+    const prob = collapseProb(s.score);
+    const color = prob > 60 ? '#ef4444' : prob > 35 ? '#f59e0b' : '#06d6a0';
+    return `
+      <div class="collapse-item">
+        <div class="collapse-header">
+          <span class="collapse-label">${s.label}</span>
+          <span class="collapse-prob" style="color:${color}">${prob}%</span>
+        </div>
+        <div class="collapse-bar">
+          <div class="collapse-fill" style="width:${prob}%;background:${color}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // ── Weights ──
+  const wMode = traffic.isRush ? 'Rush Hour Mode' : domains.aqiStress > 80 ? 'AQI Crisis Mode' : 'Balanced Mode';
+  document.getElementById('weightsMode').textContent = wMode;
+  const weightColors = { Infrastructure: '#3b82f6', Environmental: '#06d6a0', Social: '#f59e0b' };
+  document.getElementById('weightRow').innerHTML = Object.entries(weights).map(([k, v]) => {
+    const pct = Math.round(v * 100);
+    return `
+      <div class="weight-item">
+        <div class="weight-header">
+          <span class="weight-name">${k}</span>
+          <span class="weight-val" style="color:${weightColors[k]}">${pct}%</span>
+        </div>
+        <div class="weight-bar">
+          <div class="weight-fill" style="width:${pct}%;background:${weightColors[k]}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Update last updated
+  document.getElementById('lastUpdated').textContent =
+    'Last update: ' + new Date().toLocaleTimeString();
+}
+
+// ─── Alert generation ───
+function generateAlerts(csi, domains, traffic, weather, aqi) {
+  const alerts = [];
+  const now = new Date().toLocaleTimeString();
+  const aqiC = aqi.current;
+
+  if (traffic.isRush) {
+    alerts.push({ level: 'crit', title: 'Rush Hour Active', desc: `Traffic density at ${domains.trafficStress}% — peak stress window`, time: now });
+  }
+  if (domains.aqiStress > 80) {
+    alerts.push({ level: 'crit', title: 'Air Quality Degraded', desc: `European AQI: ${aqiC?.european_aqi} — PM2.5: ${(aqiC?.pm2_5 || 0).toFixed(1)} µg/m³`, time: now });
+  } else if (domains.aqiStress > 50) {
+    alerts.push({ level: 'warn', title: 'Moderate Air Pollution', desc: `AQI ${aqiC?.european_aqi} — sensitive groups at risk`, time: now });
+  }
+  if (domains.tempStress > 70) {
+    alerts.push({ level: 'warn', title: 'Heat Stress Elevated', desc: `Temperature ${weather.current.temperature_2m?.toFixed(1)}°C — feels like ${weather.current.apparent_temperature?.toFixed(1)}°C`, time: now });
+  }
+  if ((weather.current.precipitation || 0) > 5) {
+    alerts.push({ level: 'warn', title: 'Active Precipitation', desc: `${weather.current.precipitation?.toFixed(1)}mm — infrastructure strain possible`, time: now });
+  }
+  if (csi > 70) {
+    alerts.push({ level: 'crit', title: 'Pre-Collapse Threshold', desc: `CSI ${csi}/100 — multi-domain stress convergence detected`, time: now });
+  }
+  if (alerts.length === 0 && csi < 40) {
+    alerts.push({ level: 'info', title: 'System Nominal', desc: `All stress indicators within safe thresholds`, time: now });
+  }
+  return alerts;
+}
+
+// ─── Main data loader ───
+async function loadData() {
+  const city = CITIES[currentCity];
+
+  // Check cache (5 min TTL)
+  const cacheKey = currentCity;
+  const now = Date.now();
+  if (cache[cacheKey] && (now - cache[cacheKey].ts) < 300000) {
+    renderUI(cache[cacheKey].weather, cache[cacheKey].aqi, estimateTraffic(city), currentCity);
+    return;
+  }
+
+  try {
+    const [weather, aqi] = await Promise.all([
+      fetchWeather(city.lat, city.lon),
+      fetchAQI(city.lat, city.lon).catch(() => ({ current: { european_aqi: 50, pm2_5: 15, pm10: 25, nitrogen_dioxide: 20 } }))
+    ]);
+
+    cache[cacheKey] = { weather, aqi, ts: now };
+    const traffic = estimateTraffic(city);
+    renderUI(weather, aqi, traffic, currentCity);
+  } catch (err) {
+    console.error('Data fetch error:', err);
+    // Render with fallback data
+    const fallbackWeather = {
+      current: { temperature_2m: 28, apparent_temperature: 31, relative_humidity_2m: 65,
+                 wind_speed_10m: 12, precipitation: 0, weather_code: 1 },
+      daily: { time: Array.from({length:30},(_,i)=>{
+        const d=new Date(); d.setDate(d.getDate()-29+i);
+        return d.toISOString().split('T')[0];
+      }), temperature_2m_max: Array(30).fill(0).map(()=>24+Math.random()*12),
+          wind_speed_10m_max: Array(30).fill(0).map(()=>8+Math.random()*20),
+          precipitation_sum: Array(30).fill(0).map(()=>Math.random()*5) }
+    };
+    const fallbackAqi = { current: { european_aqi: 55, pm2_5: 18, pm10: 30, nitrogen_dioxide: 22 } };
+    renderUI(fallbackWeather, fallbackAqi, estimateTraffic(city), currentCity);
+  }
+}
+
+// ─── Boot sequence ───
+async function boot() {
+  const steps = [
+    [20, 'Resolving city coordinates...'],
+    [40, 'Connecting to Open-Meteo API...'],
+    [65, 'Loading air quality data...'],
+    [80, 'Initializing stress models...'],
+    [95, 'Building USAM pipeline...'],
+  ];
+
+  for (const [pct, msg] of steps) {
+    showLoading(pct, msg);
+    await new Promise(r => setTimeout(r, 280));
+  }
+
+  await loadData();
+
+  showLoading(100, 'System online.');
+  await new Promise(r => setTimeout(r, 400));
+  document.getElementById('loadingScreen').classList.add('hidden');
+
+  // Auto-refresh every 60s
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    delete cache[currentCity];
+    loadData();
+  }, 60000);
+}
+
+boot();
+</script>
+</body>
+</html>
